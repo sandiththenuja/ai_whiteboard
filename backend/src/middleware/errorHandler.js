@@ -1,0 +1,24 @@
+export const errorHandler = (err, _req, res, _res) => {
+    const status = err.statusCode || 500
+
+    if (status >= 500){
+        console.error("Server error:", err);
+    }
+
+    if (err.code === '23505'){
+        return res.status(409).json({error: 'Resource already exsists'})
+    }
+
+    if (err.name == "MulterError"){
+        const msg = err.code === "LIMIT_FILE_SIZE" ? "Image is too large (max 8 MB)" : err.message
+        return res.status(400).json({error: msg})
+    }
+
+    res.status(status).json({
+        error: status >= 500 ? "Internal server error" : err.message
+    })
+}
+
+export const notFoundHandler = (_req, res) => {
+    res.status(404).json({error: "Route not found"})
+}
