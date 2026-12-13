@@ -1,12 +1,12 @@
 import {query} from '../config/db.js'
-import neonAuth from '../config/neonAuth.js'
-import ApiError from './ApiError.js'
+import {verify} from '../config/neonAuth.js'
+import {ApiError} from './ApiError.js'
 
-export const reolveUserFromToken = async(token) => {
+export const resolveUserFromToken = async(token) => {
     let claims
 
     try {
-        claims = await neonAuth.verify(token)
+        claims = await verify(token)
     } catch (error) {
         throw ApiError.unauthorized("Invalid or expired token")
     }

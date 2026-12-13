@@ -18,7 +18,7 @@ export const verify = async(token) => {
         return {email: payload.email, name: payload.name, sub: payload.sub || payload.id}
     }
 
-    const res = await fetch(`${base}/get-session`, {headers: {Authorizatoin: `Bearer ${token}`}})
+    const res = await fetch(`${base}/get-session`, {headers: {Authorization: `Bearer ${token}`}})
     if(!res.ok) throw new Error(`neon get-session ${res.status}`)
 
     const data = await res.json()
