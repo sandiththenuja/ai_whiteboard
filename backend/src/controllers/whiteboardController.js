@@ -100,3 +100,33 @@ export const updateBoard = asyncHandler(async(req, res) => {
     emitToBoard(req.board.id, "board:updated", rows[0], req.get("x-socket-id"))
     res.json({boards: rows[0]})
 })
+
+export const deleteBoard = asyncHandler(async(req, res) => {
+    if(req.board.role !== "owner") throw ApiError.forbidden("The owner can only delete a whiteboard")
+    await query("DELETE FROM whiteboards WHERE id = $1", [req.board.id])
+    res.json({success: true})
+})
+
+export const addMember = asyncHandler(async(req, res) => {
+    if(req.board.role !== "owner") throw ApiError.forbidden("The owner can only share the whiteboard")
+    
+    const email = (req.body.email || "").trim().toLowerCase()
+    const role = ["editor", "viewer"].includes(req.body.role) ? req.body.role : "editor"
+    if(!email) throw ApiError.BadRequest("email is required")
+
+    const userRes = await query("SELECT id, name, email, avatar_url FROM users WHERE email = $1", [email])
+    const invitee = userRes.rows[0]
+    if(!invitee) throw ApiError.notFound("No user found with that email")
+    if(invitee.id === req.board.owner_id) throw ApiError.BadRequest("The owner already has full access")
+
+    await query(
+        `INSERT INTO whiteboard_members (whiteboard_id, user_id, role)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (whiteboard_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
+        [req.board.id, invitee.id, role]
+    )
+
+    const member = {...invitee, role}
+    emitToBoard(req.board.id, "member:added", member)
+    res.status(201).json({member: member})
+})
