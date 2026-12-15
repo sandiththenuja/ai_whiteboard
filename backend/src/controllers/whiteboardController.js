@@ -1,6 +1,6 @@
-import { query } from "../config/db";
-import { ApiError } from "../utils/ApiError";
-import { asyncHandler } from "../utils/asyncHandler";
+import { query } from "../config/db.js";
+import { ApiError } from "../utils/ApiError.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
 // import emitToBoard from '../realtime'
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/
@@ -129,4 +129,13 @@ export const addMember = asyncHandler(async(req, res) => {
     const member = {...invitee, role}
     emitToBoard(req.board.id, "member:added", member)
     res.status(201).json({member: member})
+})
+
+export const removeMember = asyncHandler(async(req, res) => {
+    if(req.board.role !== "owner") throw ApiError.forbidden("The owner can only manage memebers")
+    await query(
+        "DELETE FROM whiteboard_members WHERE whiteboard_id = $1 AND user_id = $2",
+        [req.board.id, req.params.userId]
+    )
+    emitToBoard(req.board.id, "member:removed", {userId: req.params.userId})
 })
