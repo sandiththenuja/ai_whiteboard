@@ -1,7 +1,7 @@
 import { query } from "../config/db.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-// import emitToBoard from '../realtime'
+import { emitToBoard } from "../realtime/index.js";
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/
 

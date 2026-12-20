@@ -14,7 +14,7 @@ pool.on("error", (err) => {
     console.error("Postgres pool error:", err)
 })
 
-export const query = (text, params) => pool.query(text. params)
+export const query = (text, params) => pool.query(text, params)
 
 export const withTransaction = async(callback) => {
     const client = await pool.connect()

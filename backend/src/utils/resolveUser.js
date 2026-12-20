@@ -8,11 +8,12 @@ export const resolveUserFromToken = async(token) => {
     try {
         claims = await verify(token)
     } catch (error) {
+        console.error("Token verification failed:", error)
         throw ApiError.unauthorized("Invalid or expired token")
     }
     const email = String(claims.email || "").trim().toLowerCase()
-    const name = String(claims.name || claims.email || "User").trim()
     if (!email) throw ApiError.unauthorized("Neon auth session has no email")
+    const name = String(claims.name || "").trim() || email || "User"
 
     const {rows} = await query(
         `INSERT INTO users (name, email)
