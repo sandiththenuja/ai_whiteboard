@@ -2,6 +2,7 @@ import { query } from "../config/db.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { emitToBoard } from "../realtime/index.js";
+import { deleteUploadByUrl } from "../utils/fileCleanup.js";
 
 const VALID_TYPES = [
     "text",
@@ -79,7 +80,8 @@ export const deleteElement = asyncHandler(async(req, res) => {
         "DELETE FROM elements WHERE id = $1 AND whiteboard_id = $2 RETURNING type, data",
         [req.params.elementId, req.board.id]
     )
-    if(!rows) throw ApiError.notFound("Element not found")
+    if(!rows.length) throw ApiError.notFound("Element not found")
+    if(rows[0].type === "image") deleteUploadByUrl(rows[0].data?.src)
     await touchBoard(req.board.id)
 
     emitToBoard(req.board.id, "element:deleted", {id: req.params.elementId}, req.get("x-socket-id"))

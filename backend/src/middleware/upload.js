@@ -1,0 +1,13 @@
+import multer from 'multer'
+import { ApiError } from '../utils/ApiError'
+
+const fileFilter = (_req, file, cb) => {
+    if(file.mimetype.startsWith("image/")) cb(null, true)
+    else cb(new ApiError(400, "Only image files can be uploaded"))
+}
+
+export const uploadImageMiddleware = multer({
+    storage: multer.memoryStorage(),
+    fileFilter,
+    limits: {fileSize: 8 * 1024 * 1024, files: 1},
+}).single("image")

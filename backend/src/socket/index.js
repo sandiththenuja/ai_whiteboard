@@ -1,7 +1,7 @@
 import {Server} from "socket.io"
-import { resolveUserFromToken } from "../utils/resolveUser"
-import { query } from "../config/db"
-import { setio, boardRoom } from "../realtime"
+import { resolveUserFromToken } from "../utils/resolveUser.js"
+import { query } from "../config/db.js"
+import { setio, boardRoom } from "../realtime/index.js"
 
 export const userCanAccessBoard = async(userId, boardId) => {
     const {rows} = await query(
@@ -39,7 +39,7 @@ const initSocket = (httpServer) => {
     io.on("connection", (socket) => {
         const {user} = socket
 
-        socket.on("wb:json", async(boardId, ack) => {
+        socket.on("wb:join", async(boardId, ack) => {
             try {
                 if(!(await userCanAccessBoard(user.id, boardId))){
                     if(ack) ack({ok: false, error: "No access to whiteboard"})
@@ -48,10 +48,66 @@ const initSocket = (httpServer) => {
                 const room = boardRoom(boardId)
                 socket.join(room)
                 socket.data.boardId = boardId
-            } catch (error) {
-                res.send()
+
+                socket.to(room).emit("presence:join", {
+                    user: 
+                        {
+                            id: user.id, name: user.name
+                        },
+                    boardId
+                })
+
+                const sockets = await io.in(room).fetchSockets()
+                const seen = new Set([user.id])
+                const viewers = []
+                for (const s of sockets){
+                    const u = s.data?.user
+                    if(!u || seen.has(u.id)) continue
+                    seen.add(u.id)
+                    viewers.push({id: u.id, name: u.name})
+                }
+                socket.emit("presence:sync", {boardId, users: viewers})
+
+                if(ack) ack({ok: true})
+            } catch {
+                if(ack) ack({ok: false, error: "Failed to join whiteboard"})
             }
         })
+
+        socket.on("wb:leave", (boardId) => {
+            socket.leave(boardRoom(boardId))
+            socket.to(boardRoom(boardId)).emit("presence:leave", {
+                user: {id: user.id, name: user.name},
+                boardId
+            })
+        })
+
+        socket.on("presence:cursor", ({boardId, x, y}) => {
+            socket.to(boardRoom(boardId)).emit("presence:cursor", {
+                user: {id: user.id, name: user.name},
+                x,
+                y
+            })
+        })
+
+        socket.on("element:live", ({boardId, element}) => {
+            socket.to(boardRoom(boardId)).emit("element:live", {element, by: user.id})
+        })
+
+        socket.on("disconnecting", () => {
+            for(const room of socket.rooms){
+                if(room === socket.id) continue
+                socket.to(room).emit("presence:leave", {
+                    user: {id: user.id, name: user.name}
+                })
+            }
+        })
+
     })
+
+    setio(io)
+    return io
+    
 }
 
+export default initSocket
